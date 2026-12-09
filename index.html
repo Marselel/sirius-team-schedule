@@ -78,6 +78,16 @@
     .hours { color: var(--accent); font-size: .94rem; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .event { overflow-wrap: anywhere; }
     .place { display: block; margin-top: .12rem; color: var(--muted); font-size: .88rem; }
+    .teachers { margin: .25rem 0 0; color: var(--muted); font-size: .88rem; }
+    .teachers span { color: #242135; }
+    .event-details { margin-top: .35rem; font-size: .88rem; }
+    .event-details summary { width: fit-content; padding: .2rem 0; color: var(--accent); font-weight: 650; cursor: pointer; }
+    .details-body { margin: .45rem 0 .1rem; padding: .1rem 0 .1rem .85rem; border-inline-start: 2px solid #d5c9e6; }
+    .description { margin: 0; white-space: pre-line; }
+    .registration { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .25rem .75rem; margin: 0; }
+    .description + .registration { margin-top: .65rem; }
+    .registration dt { color: var(--muted); }
+    .registration dd { margin: 0; }
     footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1rem; padding: .85rem .1rem; color: var(--muted); font-size: .84rem; }
     a { color: var(--accent); text-underline-offset: .15em; }
     @media (max-width: 57rem) {
@@ -156,6 +166,9 @@
     const time = new Intl.DateTimeFormat('ru-RU', {
       timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit',
     });
+    const registrationDate = new Intl.DateTimeFormat('ru-RU', {
+      timeZone: 'Europe/Moscow', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
+    });
 
     let activeRequest;
     let groups = new Map();
@@ -174,6 +187,80 @@
       teamSelect.disabled = options.length === 0;
       const preferredTeam = preferredTeams.get(direction);
       if (groups.has(preferredTeam)) teamSelect.value = preferredTeam;
+    }
+
+    function posterText(markup) {
+      const template = document.createElement('template');
+      template.innerHTML = markup.replace(/\s*\n\s*/g, ' ');
+      for (const node of template.content.querySelectorAll('script, style, template, noscript')) node.remove();
+      for (const node of template.content.querySelectorAll('br, p, div, li')) node.after('\n');
+      return template.content.textContent.split('\n').map(line => line.replace(/\s+/g, ' ').trim())
+        .filter(Boolean).join('\n');
+    }
+
+    function registrationTime(value) {
+      const timestamp = Date.parse(value);
+      return Number.isFinite(timestamp) ? registrationDate.format(timestamp) : '';
+    }
+
+    function appendDetails(event, meeting) {
+      const teachers = [...new Set((meeting.attendees ?? []).map(attendee => attendee?.user)
+        .filter(user => user?.is_teacher === true && typeof user.name === 'string')
+        .map(user => user.name.trim()).filter(Boolean))];
+      if (teachers.length) {
+        const line = document.createElement('p');
+        line.className = 'teachers';
+        line.textContent = teachers.length === 1 ? 'Ведёт ' : 'Ведут ';
+        const names = document.createElement('span');
+        names.textContent = teachers.join(', ');
+        line.append(names);
+        event.append(line);
+      }
+
+      const description = meeting.publish_poster === true && typeof meeting.poster === 'string'
+        ? posterText(meeting.poster) : '';
+      const record = meeting.record?.is_deleted === false ? meeting.record : null;
+      if (!description && !record) return;
+
+      const details = document.createElement('details');
+      details.className = 'event-details';
+      const summary = document.createElement('summary');
+      summary.textContent = record ? (description ? 'Подробнее · По записи' : 'По записи') : 'Подробнее';
+      const body = document.createElement('div');
+      body.className = 'details-body';
+      if (description) {
+        const paragraph = document.createElement('p');
+        paragraph.className = 'description';
+        paragraph.textContent = description;
+        body.append(paragraph);
+      }
+      if (record) {
+        const rows = [
+          ['Начало записи', registrationTime(record.start)],
+          ['Конец записи', registrationTime(record.end)],
+          ['Возраст', record.min_age > 0 ? `от ${record.min_age} лет` : ''],
+          ['Всего мест', record.count_people > 0 ? record.count_people : ''],
+        ].filter(([, value]) => value);
+        if (rows.length) {
+          const conditions = document.createElement('dl');
+          conditions.className = 'registration';
+          for (const [label, value] of rows) {
+            const term = document.createElement('dt');
+            const definition = document.createElement('dd');
+            term.textContent = label;
+            definition.textContent = value;
+            conditions.append(term, definition);
+          }
+          body.append(conditions);
+        } else {
+          const note = document.createElement('p');
+          note.className = 'description';
+          note.textContent = 'Для участия нужна запись.';
+          body.append(note);
+        }
+      }
+      details.append(summary, body);
+      event.append(details);
     }
 
     function renderTeam() {
@@ -203,6 +290,7 @@
           place.textContent = [...new Set(rooms)].join(', ');
           name.append(place);
         }
+        appendDetails(name, meeting);
 
         row.append(hours, name);
         fragment.append(row);
