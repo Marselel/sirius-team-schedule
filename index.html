@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="Расписание команд Сириуса на выбранную дату. Направления «Искусство» и «Наука».">
+  <title>Сириус · Расписание команд</title>
+  <style>
+    :root {
+      font: 16px/1.5 system-ui, sans-serif;
+      color: #242135;
+      background: #f7f5fa;
+      --accent: #513586;
+      --muted: #605873;
+      --line: #e7e1ef;
+      --surface: #fff;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; }
+    main { max-width: 62rem; margin: auto; padding: 3.75rem 1.75rem 2rem; }
+    .section { margin: 0 0 .4rem; color: var(--accent); font-size: .88rem; font-weight: 650; }
+    h1 { margin: 0; font-size: clamp(2.2rem, 6vw, 3.6rem); font-weight: 670; letter-spacing: -.055em; line-height: 1.12; }
+    .controls {
+      display: grid;
+      grid-template-columns: max-content minmax(0, 1fr) minmax(0, 1.2fr);
+      gap: 1rem 1.5rem;
+      margin: 2rem 0 1.25rem;
+      padding: 1.25rem 1.4rem;
+      background: #ede7f6;
+      border-radius: 1rem;
+    }
+    label, .field-label { display: block; margin-bottom: .35rem; font-size: .875rem; font-weight: 650; }
+    .direction-controls { display: flex; flex-wrap: wrap; gap: .4rem; }
+    .direction-controls button[aria-pressed="true"] { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+    .date-controls { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .4rem; }
+    button, input, select {
+      min-height: 2.75rem;
+      min-width: 0;
+      border: 1px solid #d5c9e6;
+      border-radius: .6rem;
+      background: var(--surface);
+      color: inherit;
+      font: inherit;
+    }
+    button { min-width: 2.75rem; padding: .25rem .7rem; font-weight: 650; cursor: pointer; }
+    button:hover { background: #f6f1fd; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    input, select { width: 100%; padding: .42rem .65rem; }
+    select {
+      appearance: none;
+      padding-right: 1.9rem;
+      background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+      background-position: right 1.05rem center, right .75rem center;
+      background-size: .3rem .3rem;
+      background-repeat: no-repeat;
+    }
+    select:disabled { opacity: .7; }
+    .schedule {
+      overflow: hidden;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+    }
+    .schedule-header { padding: 1.15rem 1.4rem; }
+    h2 { margin: 0; font-size: 1.24rem; font-weight: 670; letter-spacing: -.025em; }
+    #status { margin: .25rem 0 0; color: var(--muted); font-size: .88rem; }
+    #retry { margin-top: .75rem; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    li {
+      display: grid;
+      grid-template-columns: 7.5rem minmax(0, 1fr);
+      gap: .6rem;
+      padding: .82rem 1.4rem;
+      border-top: 1px solid var(--line);
+    }
+    .hours { color: var(--accent); font-size: .94rem; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .event { overflow-wrap: anywhere; }
+    .place { display: block; margin-top: .12rem; color: var(--muted); font-size: .88rem; }
+    footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1rem; padding: .85rem .1rem; color: var(--muted); font-size: .84rem; }
+    a { color: var(--accent); text-underline-offset: .15em; }
+    @media (max-width: 49rem) {
+      .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .direction { grid-column: 1 / -1; }
+    }
+    @media (max-width: 38rem) {
+      main { padding: 2.2rem .85rem 1rem; }
+      .controls { grid-template-columns: 1fr; margin-top: 1.4rem; padding: .9rem; }
+      .schedule-header { padding: .9rem; }
+      li { grid-template-columns: 1fr; gap: .18rem; padding: .7rem .9rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="section">Сириус</p>
+      <h1>Расписание</h1>
+    </header>
+
+    <div class="controls">
+      <div class="direction">
+        <div class="field-label" id="direction-label">Направление</div>
+        <div class="direction-controls" role="group" aria-labelledby="direction-label">
+          <button type="button" data-direction="Искусство" aria-pressed="true">Искусство</button>
+          <button type="button" data-direction="Наука" aria-pressed="false">Наука</button>
+        </div>
+      </div>
+      <div>
+        <label for="date">Дата</label>
+        <div class="date-controls">
+          <button type="button" id="previous" aria-label="Предыдущий день">−</button>
+          <input type="date" id="date" required>
+          <button type="button" id="next" aria-label="Следующий день">+</button>
+        </div>
+      </div>
+      <div>
+        <label for="team">Команда</label>
+        <select id="team" disabled>
+          <option value="">Загрузка…</option>
+        </select>
+      </div>
+    </div>
+
+    <section class="schedule" aria-labelledby="schedule-title">
+      <div class="schedule-header">
+        <h2 id="schedule-title">Расписание на день</h2>
+        <p id="status" role="status">Загружаю расписание…</p>
+        <button type="button" id="retry" hidden>Повторить</button>
+      </div>
+      <ul id="events" aria-label="События"></ul>
+    </section>
+
+    <footer>
+      <span>Время московское</span>
+      <a id="source" target="_blank" rel="noopener noreferrer">Исходный JSON</a>
+    </footer>
+  </main>
+
+  <script>
+    const directions = document.querySelectorAll('[data-direction]');
+    const dateInput = document.getElementById('date');
+    const teamSelect = document.getElementById('team');
+    const title = document.getElementById('schedule-title');
+    const status = document.getElementById('status');
+    const retry = document.getElementById('retry');
+    const events = document.getElementById('events');
+    const source = document.getElementById('source');
+
+    const moscowDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow' });
+    const longDate = new Intl.DateTimeFormat('ru-RU', {
+      timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
+    });
+    const time = new Intl.DateTimeFormat('ru-RU', {
+      timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit',
+    });
+
+    let activeRequest;
+    let groups = new Map();
+    let direction = 'Искусство';
+    const preferredTeams = new Map();
+
+    function shiftDate(date, days) {
+      const parsed = new Date(`${date}T00:00:00Z`);
+      parsed.setUTCDate(parsed.getUTCDate() + days);
+      return parsed.toISOString().slice(0, 10);
+    }
+
+    function setTeams(names, placeholder) {
+      const options = names.map(name => new Option(name.replaceAll('_', ' · '), name));
+      teamSelect.replaceChildren(...(options.length ? options : [new Option(placeholder, '')]));
+      teamSelect.disabled = options.length === 0;
+      const preferredTeam = preferredTeams.get(direction);
+      if (groups.has(preferredTeam)) teamSelect.value = preferredTeam;
+    }
+
+    function renderTeam() {
+      const meetings = groups.get(teamSelect.value) ?? [];
+      events.replaceChildren();
+      if (!meetings.length) {
+        status.textContent = 'Для этой команды пока нет событий.';
+        return;
+      }
+
+      status.textContent = `Событий: ${meetings.length}`;
+      const fragment = document.createDocumentFragment();
+      for (const meeting of meetings) {
+        const row = document.createElement('li');
+        const hours = document.createElement('span');
+        hours.className = 'hours';
+        hours.textContent = `${time.format(new Date(meeting.start))}–${time.format(new Date(meeting.end))}`;
+
+        const name = document.createElement('div');
+        name.className = 'event';
+        name.textContent = meeting.title;
+        const rooms = (meeting.rooms ?? []).map(room => room.name?.trim())
+          .filter(room => room && room !== 'Не указано');
+        if (rooms.length) {
+          const place = document.createElement('span');
+          place.className = 'place';
+          place.textContent = [...new Set(rooms)].join(', ');
+          name.append(place);
+        }
+
+        row.append(hours, name);
+        fragment.append(row);
+      }
+      events.append(fragment);
+    }
+
+    async function loadDay() {
+      if (!dateInput.validity.valid) return;
+      activeRequest?.abort();
+      const request = new AbortController();
+      activeRequest = request;
+      const date = dateInput.value;
+      const heading = longDate.format(new Date(`${date}T00:00:00Z`));
+      title.textContent = heading[0].toUpperCase() + heading.slice(1);
+
+      const url = new URL('https://scheduler.talantiuspeh.ru/meeting/frame');
+      url.search = new URLSearchParams({ name: direction, date });
+      source.href = url;
+      groups = new Map();
+      events.replaceChildren();
+      setTeams([], 'Загрузка…');
+      retry.hidden = true;
+      status.textContent = 'Загружаю расписание…';
+
+      try {
+        const response = await fetch(url, { signal: request.signal, credentials: 'omit' });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        if (request.signal.aborted) return;
+        if (!Array.isArray(data)) throw new Error('Неожиданный формат расписания');
+
+        groups = new Map(data.filter(group => group?.attendee_group && Array.isArray(group.meetings))
+          .map(group => [group.attendee_group, group.meetings.filter(meeting => {
+            const start = new Date(meeting.start);
+            return meeting.title && Number.isFinite(+start) && Number.isFinite(Date.parse(meeting.end))
+              && moscowDate.format(start) === date;
+          }).sort((left, right) => Date.parse(left.start) - Date.parse(right.start))]));
+
+        setTeams([...groups.keys()], 'Нет команд');
+        if (![...groups.values()].some(meetings => meetings.length)) {
+          status.textContent = 'На эту дату расписание пока не опубликовано.';
+          return;
+        }
+        renderTeam();
+      } catch (error) {
+        if (request.signal.aborted) return;
+        setTeams([], 'Нет данных');
+        status.textContent = 'Не удалось загрузить расписание. Попробуй ещё раз.';
+        retry.hidden = false;
+      }
+    }
+
+    function moveDay(days) {
+      dateInput.value = shiftDate(dateInput.value || moscowDate.format(new Date()), days);
+      loadDay();
+    }
+
+    for (const button of directions) {
+      button.addEventListener('click', () => {
+        if (button.dataset.direction === direction) return;
+        direction = button.dataset.direction;
+        for (const option of directions) {
+          option.setAttribute('aria-pressed', String(option === button));
+        }
+        loadDay();
+      });
+    }
+
+    document.getElementById('previous').addEventListener('click', () => moveDay(-1));
+    document.getElementById('next').addEventListener('click', () => moveDay(1));
+    dateInput.addEventListener('change', loadDay);
+    retry.addEventListener('click', loadDay);
+    teamSelect.addEventListener('change', () => {
+      preferredTeams.set(direction, teamSelect.value);
+      renderTeam();
+    });
+
+    dateInput.value = shiftDate(moscowDate.format(new Date()), 1);
+    loadDay();
+  </script>
+</body>
+</html>
