@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <meta name="description" content="Расписание команд Сириуса на выбранную дату. Направления «Искусство» и «Наука».">
+  <meta name="description" content="Расписание команд Сириуса на выбранную дату. Направления «Искусство», «Наука» и «Спорт».">
   <title>Сириус · Расписание команд</title>
   <style>
     :root {
@@ -80,7 +80,7 @@
     .place { display: block; margin-top: .12rem; color: var(--muted); font-size: .88rem; }
     footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1rem; padding: .85rem .1rem; color: var(--muted); font-size: .84rem; }
     a { color: var(--accent); text-underline-offset: .15em; }
-    @media (max-width: 49rem) {
+    @media (max-width: 57rem) {
       .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .direction { grid-column: 1 / -1; }
     }
@@ -105,6 +105,7 @@
         <div class="direction-controls" role="group" aria-labelledby="direction-label">
           <button type="button" data-direction="Искусство" aria-pressed="true">Искусство</button>
           <button type="button" data-direction="Наука" aria-pressed="false">Наука</button>
+          <button type="button" data-direction="Спорт" aria-pressed="false">Спорт</button>
         </div>
       </div>
       <div>
