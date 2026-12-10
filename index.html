@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
+  <meta name="referrer" content="no-referrer">
   <meta name="description" content="Расписание команд Сириуса на выбранную дату. Направления «Искусство», «Наука» и «Спорт».">
   <title>Сириус · Расписание команд</title>
   <style>
@@ -88,7 +89,13 @@
     .description + .registration { margin-top: .65rem; }
     .registration dt { color: var(--muted); }
     .registration dd { margin: 0; }
-    footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1rem; padding: .85rem .1rem; color: var(--muted); font-size: .84rem; }
+    footer { padding: .85rem .1rem 0; color: var(--muted); font-size: .88rem; }
+    .footer-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1rem; }
+    .footer-links nav { display: flex; flex-wrap: wrap; gap: .4rem 1rem; }
+    .site-info { margin-top: .7rem; border-top: 1px solid var(--line); padding-top: .7rem; }
+    .site-info summary { width: fit-content; color: var(--accent); font-weight: 650; cursor: pointer; }
+    .site-info h2 { margin: 1rem 0 .25rem; color: #242135; font-size: 1rem; }
+    .site-info p { margin: .25rem 0 .65rem; max-width: 46rem; }
     a { color: var(--accent); text-underline-offset: .15em; }
     @media (max-width: 57rem) {
       .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -105,7 +112,7 @@
 <body>
   <main>
     <header>
-      <p class="section">Сириус</p>
+      <p class="section">ОЦ «Сириус» · Неофициальный проект</p>
       <h1>Расписание</h1>
     </header>
 
@@ -144,8 +151,26 @@
     </section>
 
     <footer>
-      <span>Время московское</span>
-      <a id="source" target="_blank" rel="noopener noreferrer">Исходный JSON</a>
+      <div class="footer-links">
+        <span>Время московское</span>
+        <nav aria-label="Источники расписания">
+          <a href="https://scheduler.talantiuspeh.ru/frame">Источник расписания</a>
+          <a href="https://my.sirius.online/schedule">Официальный кабинет</a>
+          <a id="source" target="_blank" rel="noopener noreferrer">Исходный JSON</a>
+        </nav>
+      </div>
+      <details class="site-info" id="privacy">
+        <summary>О сайте и конфиденциальности</summary>
+        <h2>О расписании</h2>
+        <p>Это независимый некоммерческий проект. Источник данных — сервис расписания Образовательного фонда «Талант и успех». Когда в источнике указаны ведущие, описание или условия записи, страница показывает эти сведения вместе с расписанием.</p>
+        <p>Для записи на мероприятие и уточнения времени используй официальный кабинет. <a href="https://sochisirius.ru/uploads/files/documents/agreement.pdf">Пользовательское соглашение официального сайта</a>.</p>
+        <h2>Что получает каждый сервис</h2>
+        <p>Просмотр доступен без аккаунта. Страница работает без рекламы и счётчиков посещений. Выбор команды хранится в памяти вкладки до обновления страницы.</p>
+        <p>При загрузке расписания браузер напрямую обращается к сервису «Сириуса». Сервис получает IP-адрес, стандартные параметры HTTP-запроса, выбранную дату и направление. Команда фильтруется в браузере. В запросах за расписанием используется режим без cookies и учётных данных. <a href="https://sochisirius.ru/o-siriuse/privacy-policy">Политика конфиденциальности Фонда</a>.</p>
+        <p>При посещении опубликованной страницы GitHub Pages журналирует IP-адрес для целей безопасности. <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">Политика конфиденциальности GitHub</a>.</p>
+        <h2>Обратная связь</h2>
+        <p>Об ошибках в работе страницы можно сообщить в <a href="https://github.com/Marselel/sirius-team-schedule/issues">репозитории проекта</a>. Сообщения там публичны. Для технического обращения достаточно указать дату, направление и номер команды.</p>
+      </details>
     </footer>
   </main>
 
@@ -369,6 +394,7 @@
       renderTeam();
     });
 
+    if (location.hash === '#privacy') document.getElementById('privacy').open = true;
     dateInput.value = shiftDate(moscowDate.format(new Date()), 1);
     loadDay();
   </script>
