@@ -79,14 +79,11 @@
     .hours { color: var(--accent); font-size: .94rem; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .event { overflow-wrap: anywhere; }
     .place { display: block; margin-top: .12rem; color: var(--muted); font-size: .88rem; }
-    .teachers { margin: .25rem 0 0; color: var(--muted); font-size: .88rem; }
-    .teachers span { color: #242135; }
     .event-details { margin-top: .35rem; font-size: .88rem; }
     .event-details summary { width: fit-content; padding: .2rem 0; color: var(--accent); font-weight: 650; cursor: pointer; }
     .details-body { margin: .45rem 0 .1rem; padding: .1rem 0 .1rem .85rem; border-inline-start: 2px solid #d5c9e6; }
-    .description { margin: 0; white-space: pre-line; }
     .registration { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .25rem .75rem; margin: 0; }
-    .description + .registration { margin-top: .65rem; }
+    .registration-note { margin: 0; }
     .registration dt { color: var(--muted); }
     .registration dd { margin: 0; }
     footer { padding: .85rem .1rem 0; color: var(--muted); font-size: .88rem; }
@@ -156,13 +153,12 @@
         <nav aria-label="Источники расписания">
           <a href="https://scheduler.talantiuspeh.ru/frame">Источник расписания</a>
           <a href="https://my.sirius.online/schedule">Официальный кабинет</a>
-          <a id="source" target="_blank" rel="noopener noreferrer">Исходный JSON</a>
         </nav>
       </div>
       <details class="site-info" id="privacy">
         <summary>О сайте и конфиденциальности</summary>
         <h2>О расписании</h2>
-        <p>Это независимый некоммерческий проект. Источник данных — сервис расписания Образовательного фонда «Талант и успех». Когда в источнике указаны ведущие, описание или условия записи, страница показывает эти сведения вместе с расписанием.</p>
+        <p>Это независимый некоммерческий проект. Источник данных — сервис расписания Образовательного фонда «Талант и успех». Страница показывает названия, время, места и доступные условия записи на мероприятия.</p>
         <p>Для записи на мероприятие и уточнения времени используй официальный кабинет. <a href="https://sochisirius.ru/uploads/files/documents/agreement.pdf">Пользовательское соглашение официального сайта</a>.</p>
         <h2>Что получает каждый сервис</h2>
         <p>Просмотр доступен без аккаунта. Страница работает без рекламы и счётчиков посещений. Выбор команды хранится в памяти вкладки до обновления страницы.</p>
@@ -182,7 +178,6 @@
     const status = document.getElementById('status');
     const retry = document.getElementById('retry');
     const events = document.getElementById('events');
-    const source = document.getElementById('source');
 
     const moscowDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow' });
     const longDate = new Intl.DateTimeFormat('ru-RU', {
@@ -214,13 +209,23 @@
       if (groups.has(preferredTeam)) teamSelect.value = preferredTeam;
     }
 
-    function posterText(markup) {
-      const template = document.createElement('template');
-      template.innerHTML = markup.replace(/\s*\n\s*/g, ' ');
-      for (const node of template.content.querySelectorAll('script, style, template, noscript')) node.remove();
-      for (const node of template.content.querySelectorAll('br, p, div, li')) node.after('\n');
-      return template.content.textContent.split('\n').map(line => line.replace(/\s+/g, ' ').trim())
-        .filter(Boolean).join('\n');
+    function scheduleEntry(meeting, date) {
+      const start = new Date(meeting?.start);
+      if (!meeting?.title || !Number.isFinite(+start) || !Number.isFinite(Date.parse(meeting.end))
+        || moscowDate.format(start) !== date) return null;
+
+      const rooms = (meeting.rooms ?? []).map(room => room.name?.trim())
+        .filter(room => room && room !== 'Не указано');
+      const record = meeting.record;
+      return {
+        title: meeting.title,
+        start: meeting.start,
+        end: meeting.end,
+        rooms: [...new Set(rooms)],
+        registration: record?.is_deleted === false ? {
+          start: record.start, end: record.end, minAge: record.min_age, capacity: record.count_people,
+        } : null,
+      };
     }
 
     function registrationTime(value) {
@@ -228,61 +233,37 @@
       return Number.isFinite(timestamp) ? registrationDate.format(timestamp) : '';
     }
 
-    function appendDetails(event, meeting) {
-      const teachers = [...new Set((meeting.attendees ?? []).map(attendee => attendee?.user)
-        .filter(user => user?.is_teacher === true && typeof user.name === 'string')
-        .map(user => user.name.trim()).filter(Boolean))];
-      if (teachers.length) {
-        const line = document.createElement('p');
-        line.className = 'teachers';
-        line.textContent = teachers.length === 1 ? 'Ведёт ' : 'Ведут ';
-        const names = document.createElement('span');
-        names.textContent = teachers.join(', ');
-        line.append(names);
-        event.append(line);
-      }
-
-      const description = meeting.publish_poster === true && typeof meeting.poster === 'string'
-        ? posterText(meeting.poster) : '';
-      const record = meeting.record?.is_deleted === false ? meeting.record : null;
-      if (!description && !record) return;
+    function appendRegistration(event, registration) {
+      if (!registration) return;
 
       const details = document.createElement('details');
       details.className = 'event-details';
       const summary = document.createElement('summary');
-      summary.textContent = record ? (description ? 'Подробнее · По записи' : 'По записи') : 'Подробнее';
+      summary.textContent = 'По записи';
       const body = document.createElement('div');
       body.className = 'details-body';
-      if (description) {
-        const paragraph = document.createElement('p');
-        paragraph.className = 'description';
-        paragraph.textContent = description;
-        body.append(paragraph);
-      }
-      if (record) {
-        const rows = [
-          ['Начало записи', registrationTime(record.start)],
-          ['Конец записи', registrationTime(record.end)],
-          ['Возраст', record.min_age > 0 ? `от ${record.min_age} лет` : ''],
-          ['Всего мест', record.count_people > 0 ? record.count_people : ''],
-        ].filter(([, value]) => value);
-        if (rows.length) {
-          const conditions = document.createElement('dl');
-          conditions.className = 'registration';
-          for (const [label, value] of rows) {
-            const term = document.createElement('dt');
-            const definition = document.createElement('dd');
-            term.textContent = label;
-            definition.textContent = value;
-            conditions.append(term, definition);
-          }
-          body.append(conditions);
-        } else {
-          const note = document.createElement('p');
-          note.className = 'description';
-          note.textContent = 'Для участия нужна запись.';
-          body.append(note);
+      const rows = [
+        ['Начало записи', registrationTime(registration.start)],
+        ['Конец записи', registrationTime(registration.end)],
+        ['Возраст', registration.minAge > 0 ? `от ${registration.minAge} лет` : ''],
+        ['Всего мест', registration.capacity > 0 ? registration.capacity : ''],
+      ].filter(([, value]) => value);
+      if (rows.length) {
+        const conditions = document.createElement('dl');
+        conditions.className = 'registration';
+        for (const [label, value] of rows) {
+          const term = document.createElement('dt');
+          const definition = document.createElement('dd');
+          term.textContent = label;
+          definition.textContent = value;
+          conditions.append(term, definition);
         }
+        body.append(conditions);
+      } else {
+        const note = document.createElement('p');
+        note.className = 'registration-note';
+        note.textContent = 'Для участия нужна запись.';
+        body.append(note);
       }
       details.append(summary, body);
       event.append(details);
@@ -307,15 +288,13 @@
         const name = document.createElement('div');
         name.className = 'event';
         name.textContent = meeting.title;
-        const rooms = (meeting.rooms ?? []).map(room => room.name?.trim())
-          .filter(room => room && room !== 'Не указано');
-        if (rooms.length) {
+        if (meeting.rooms.length) {
           const place = document.createElement('span');
           place.className = 'place';
-          place.textContent = [...new Set(rooms)].join(', ');
+          place.textContent = meeting.rooms.join(', ');
           name.append(place);
         }
-        appendDetails(name, meeting);
+        appendRegistration(name, meeting.registration);
 
         row.append(hours, name);
         fragment.append(row);
@@ -334,7 +313,6 @@
 
       const url = new URL('https://scheduler.talantiuspeh.ru/meeting/frame');
       url.search = new URLSearchParams({ name: direction, date });
-      source.href = url;
       groups = new Map();
       events.replaceChildren();
       setTeams([], 'Загрузка…');
@@ -349,11 +327,8 @@
         if (!Array.isArray(data)) throw new Error('Неожиданный формат расписания');
 
         groups = new Map(data.filter(group => group?.attendee_group && Array.isArray(group.meetings))
-          .map(group => [group.attendee_group, group.meetings.filter(meeting => {
-            const start = new Date(meeting.start);
-            return meeting.title && Number.isFinite(+start) && Number.isFinite(Date.parse(meeting.end))
-              && moscowDate.format(start) === date;
-          }).sort((left, right) => Date.parse(left.start) - Date.parse(right.start))]));
+          .map(group => [group.attendee_group, group.meetings.map(meeting => scheduleEntry(meeting, date))
+            .filter(Boolean).sort((left, right) => Date.parse(left.start) - Date.parse(right.start))]));
 
         setTeams([...groups.keys()], 'Нет команд');
         if (![...groups.values()].some(meetings => meetings.length)) {
